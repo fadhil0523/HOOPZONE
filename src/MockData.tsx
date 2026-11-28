@@ -1,6 +1,5 @@
 import { type BasketballCourt } from './Types';
 
-// Ambil tanggal hari ini format YYYY-MM-DD untuk data dummy
 const today = new Date().toISOString().split('T')[0];
 
 export const INITIAL_COURTS: BasketballCourt[] = [

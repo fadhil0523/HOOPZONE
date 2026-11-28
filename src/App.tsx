@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MapPin,
   Clock,
@@ -8,17 +8,58 @@ import {
   Calendar,
   X,
   Navigation,
+  LogIn,
+  LogOut,
+  Building2,
 } from 'lucide-react';
 import { INITIAL_COURTS } from './MockData';
-import { type BasketballCourt, type PlayerSchedule } from './Types';
+import { type BasketballCourt, type PlayerSchedule, type User } from './Types';
 
 export default function App() {
-  const [courts, setCourts] = useState<BasketballCourt[]>(INITIAL_COURTS);
+  // Load data courts & user dari localStorage jika ada
+  const [courts, setCourts] = useState<BasketballCourt[]>(() => {
+    const saved = localStorage.getItem('hoopzone_courts');
+    return saved ? JSON.parse(saved) : INITIAL_COURTS;
+  });
+
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    const savedUser = localStorage.getItem('hoopzone_user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+
+  // Simpan otomatis setiap ada perubahan
+  useEffect(() => {
+    localStorage.setItem('hoopzone_courts', JSON.stringify(courts));
+  }, [courts]);
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('hoopzone_user', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('hoopzone_user');
+    }
+  }, [currentUser]);
+
+  // State Filter & Pencarian
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'All' | 'Indoor' | 'Outdoor'>('All');
+
+  // State Kontrol Modal
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isAddCourtModalOpen, setIsAddCourtModalOpen] = useState(false);
   const [selectedCourtId, setSelectedCourtId] = useState<string | null>(null);
 
-  // State untuk form tambah jadwal
+  // State Form Login
+  const [loginName, setLoginName] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
+
+  // State Form Tambah Court
+  const [courtName, setCourtName] = useState('');
+  const [courtAddress, setCourtAddress] = useState('');
+  const [courtDistance, setCourtDistance] = useState('1.5');
+  const [courtType, setCourtType] = useState<'Indoor' | 'Outdoor'>('Outdoor');
+
+  // State Form Tambah Jadwal
   const today = new Date().toISOString().split('T')[0];
   const [playerName, setPlayerName] = useState('');
   const [date, setDate] = useState(today);
@@ -39,7 +80,67 @@ export default function App() {
 
   const selectedCourt = courts.find((c) => c.id === selectedCourtId);
 
-  // Handler tambah jadwal main baru
+  // --- HANDLERS ---
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginName.trim() || !loginEmail.trim()) return;
+
+    const user: User = {
+      name: loginName.trim(),
+      email: loginEmail.trim(),
+    };
+    setCurrentUser(user);
+    setPlayerName(user.name); // Otomatis isi nama player saat pasang jadwal
+    setLoginName('');
+    setLoginEmail('');
+    setIsLoginModalOpen(false);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+  };
+
+  // Cek login sebelum membuka modal Tambah Court
+  const openAddCourtModal = () => {
+    if (!currentUser) {
+      setIsLoginModalOpen(true);
+      return;
+    }
+    setIsAddCourtModalOpen(true);
+  };
+
+  // Cek login sebelum membuka modal Set Jadwal
+  const openScheduleModal = (courtId: string) => {
+    if (!currentUser) {
+      setIsLoginModalOpen(true);
+      return;
+    }
+    setPlayerName(currentUser.name);
+    setSelectedCourtId(courtId);
+  };
+
+  const handleAddCourt = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!courtName.trim() || !courtAddress.trim()) return;
+
+    const newCourt: BasketballCourt = {
+      id: `court-${Date.now()}`,
+      name: courtName.trim(),
+      address: courtAddress.trim(),
+      distanceKm: parseFloat(courtDistance) || 1.0,
+      type: courtType,
+      schedules: [],
+    };
+
+    setCourts((prev) => [...prev, newCourt]);
+    setCourtName('');
+    setCourtAddress('');
+    setCourtDistance('1.5');
+    setCourtType('Outdoor');
+    setIsAddCourtModalOpen(false);
+  };
+
   const handleAddSchedule = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCourtId || !playerName.trim()) return;
@@ -61,8 +162,6 @@ export default function App() {
       )
     );
 
-    // Reset form & tutup modal
-    setPlayerName('');
     setNote('');
     setSelectedCourtId(null);
   };
@@ -71,7 +170,7 @@ export default function App() {
     <div className="min-h-screen bg-[#FAFAFA] text-zinc-900 antialiased selection:bg-orange-100 selection:text-orange-900">
       {/* Minimalist Glass Navbar */}
       <header className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-zinc-200/80">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-base shadow-xs">
               🏀
@@ -80,49 +179,91 @@ export default function App() {
               <h1 className="text-base font-bold tracking-tight text-zinc-900 leading-none">
                 HoopZone
               </h1>
-              <p className="text-[11px] text-zinc-500 mt-0.5">
+              <p className="text-[11px] text-zinc-500 mt-0.5 hidden sm:block">
                 Court Finder & Pickup Schedule
               </p>
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 bg-zinc-100 px-3 py-1.5 rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Terdekat
+          {/* Auth Controls */}
+          <div className="flex items-center gap-2">
+            {currentUser ? (
+              <>
+                <div className="flex items-center gap-2 bg-zinc-100 px-3 py-1.5 rounded-full">
+                  <div className="w-5 h-5 rounded-full bg-orange-500 text-white text-[11px] font-bold flex items-center justify-center">
+                    {currentUser.name.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="text-xs font-medium text-zinc-700 max-w-[100px] truncate">
+                    {currentUser.name}
+                  </span>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  title="Keluar"
+                  className="p-2 text-zinc-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setIsLoginModalOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white px-3.5 py-2 rounded-xl transition cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Masuk
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-        {/* Search & Filter Controls */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-8">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Cari lapangan atau lokasi..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-white border border-zinc-200/90 rounded-xl text-sm placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
-            />
+        {/* Top Action Bar: Search, Filter & Tambah Court */}
+        <div className="flex flex-col gap-3 mb-8">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Cari lapangan atau lokasi..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 bg-white border border-zinc-200/90 rounded-xl text-sm placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+              />
+            </div>
+
+            <button
+              onClick={openAddCourtModal}
+              className="inline-flex items-center justify-center gap-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer shrink-0"
+            >
+              <Building2 className="w-4 h-4" />
+              Tambah Court
+            </button>
           </div>
 
           {/* Segmented Filter */}
-          <div className="inline-flex p-1 bg-zinc-200/60 rounded-xl self-start sm:self-auto">
-            {(['All', 'Indoor', 'Outdoor'] as const).map((type) => (
-              <button
-                key={type}
-                onClick={() => setFilterType(type)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  filterType === type
-                    ? 'bg-white text-zinc-900 shadow-xs'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                {type === 'All' ? 'Semua' : type}
-              </button>
-            ))}
+          <div className="flex items-center justify-between">
+            <div className="inline-flex p-1 bg-zinc-200/60 rounded-xl">
+              {(['All', 'Indoor', 'Outdoor'] as const).map((type) => (
+                <button
+                  key={type}
+                  onClick={() => setFilterType(type)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                    filterType === type
+                      ? 'bg-white text-zinc-900 shadow-xs'
+                      : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  {type === 'All' ? 'Semua' : type}
+                </button>
+              ))}
+            </div>
+
+            <span className="text-xs text-zinc-400">
+              {filteredCourts.length} lapangan ditemukan
+            </span>
           </div>
         </div>
 
@@ -167,11 +308,11 @@ export default function App() {
                   </div>
 
                   <button
-                    onClick={() => setSelectedCourtId(court.id)}
+                    onClick={() => openScheduleModal(court.id)}
                     className="inline-flex items-center justify-center gap-1.5 bg-zinc-900 hover:bg-orange-600 text-white text-xs font-medium px-4 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Tambah Jadwal
+                    Set Jadwal
                   </button>
                 </div>
 
@@ -203,11 +344,10 @@ export default function App() {
                       {court.schedules.map((sch) => (
                         <div
                           key={sch.id}
-                          className="group bg-zinc-50/70 hover:bg-orange-50/40 border border-zinc-200/70 hover:border-orange-200/80 rounded-xl p-3.5 transition-colors"
+                          className="bg-zinc-50/70 hover:bg-orange-50/40 border border-zinc-200/70 hover:border-orange-200/80 rounded-xl p-3.5 transition-colors"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
-                              {/* Avatar Inisial Simpel */}
                               <div className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 font-semibold text-xs flex items-center justify-center shrink-0">
                                 {sch.playerName.charAt(0).toUpperCase()}
                               </div>
@@ -245,14 +385,184 @@ export default function App() {
             <div className="text-center py-16 bg-white border border-zinc-200/80 rounded-2xl">
               <p className="text-sm font-medium text-zinc-600">Lapangan tidak ditemukan</p>
               <p className="text-xs text-zinc-400 mt-1">
-                Coba ubah kata kunci pencarian atau filter tipe lapangan.
+                Coba ubah kata kunci pencarian atau tambahkan lapangan baru.
               </p>
             </div>
           )}
         </div>
       </main>
 
-      {/* Modal Form Tambah Jadwal */}
+      {/* --- MODAL 1: LOGIN --- */}
+      {isLoginModalOpen && (
+        <div
+          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={() => setIsLoginModalOpen(false)}
+        >
+          <div
+            className="bg-white border border-zinc-200 rounded-2xl max-w-sm w-full p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900">Masuk ke HoopZone</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Login untuk menambah court atau pasang jadwal main
+                </p>
+              </div>
+              <button
+                onClick={() => setIsLoginModalOpen(false)}
+                className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Nama Panggilan / Tim
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Reza"
+                  value={loginName}
+                  onChange={(e) => setLoginName(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="reza@email.com"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+              >
+                Masuk Sekarang
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL 2: TAMBAH COURT BARU --- */}
+      {isAddCourtModalOpen && (
+        <div
+          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={() => setIsAddCourtModalOpen(false)}
+        >
+          <div
+            className="bg-white border border-zinc-200 rounded-2xl max-w-md w-full p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900">Tambah Court Baru</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Daftarkan lapangan basket di sekitarmu
+                </p>
+              </div>
+              <button
+                onClick={() => setIsAddCourtModalOpen(false)}
+                className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddCourt} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Nama Lapangan
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Lapangan Basket UI Depok"
+                  value={courtName}
+                  onChange={(e) => setCourtName(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Alamat Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Jl. Margonda Raya, Depok"
+                  value={courtAddress}
+                  onChange={(e) => setCourtAddress(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Tipe Lapangan
+                  </label>
+                  <select
+                    value={courtType}
+                    onChange={(e) => setCourtType(e.target.value as 'Indoor' | 'Outdoor')}
+                    className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                  >
+                    <option value="Outdoor">Outdoor</option>
+                    <option value="Indoor">Indoor</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Estimasi Jarak (km)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    required
+                    value={courtDistance}
+                    onChange={(e) => setCourtDistance(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddCourtModalOpen(false)}
+                  className="px-4 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 rounded-xl transition cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+                >
+                  Simpan Court
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL 3: SET JADWAL MAIN --- */}
       {selectedCourt && (
         <div
           className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
@@ -264,12 +574,8 @@ export default function App() {
           >
             <div className="flex items-start justify-between mb-5">
               <div>
-                <h2 className="text-base font-semibold text-zinc-900">
-                  Set Jadwal Main
-                </h2>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  {selectedCourt.name}
-                </p>
+                <h2 className="text-base font-semibold text-zinc-900">Set Jadwal Main</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">{selectedCourt.name}</p>
               </div>
               <button
                 onClick={() => setSelectedCourtId(null)}
@@ -287,7 +593,6 @@ export default function App() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Andi / Tim Hore"
                   value={playerName}
                   onChange={(e) => setPlayerName(e.target.value)}
                   className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
