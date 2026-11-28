@@ -99,7 +99,6 @@ export default function App() {
       return matchesSearch && matchesType;
     })
     .map((court) => {
-      // Filter jadwal di dalam setiap court sesuai dateFilter
       const visibleSchedules = court.schedules.filter((sch) => {
         if (dateFilter === 'TODAY') return sch.date === today;
         if (dateFilter === 'TOMORROW') return sch.date === tomorrow;
@@ -354,7 +353,7 @@ export default function App() {
           {processedCourts.map((court) => {
             const hasLiveSession = court.visibleSchedules.some(isScheduleLive);
             const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${court.name}${court.address}`
+              `${court.name} ${court.address}`
             )}`;
 
             return (
@@ -416,4 +415,412 @@ export default function App() {
                     className="inline-flex items-center justify-center gap-1.5 bg-zinc-900 hover:bg-orange-600 text-white text-xs font-medium px-4 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Set Jad
+                    Set Jadwal
+                  </button>
+                </div>
+
+                {/* Divider */}
+                <div className="my-4 border-t border-zinc-100" />
+
+                {/* List Jadwal Player */}
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-zinc-400" />
+                      Jadwal Player
+                    </h3>
+                    {court.visibleSchedules.length > 0 && (
+                      <span className="text-[11px] font-medium text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full">
+                        {court.visibleSchedules.length} sesi
+                      </span>
+                    )}
+                  </div>
+
+                  {court.visibleSchedules.length === 0 ? (
+                    <div className="py-4 px-4 rounded-xl bg-zinc-50/80 border border-dashed border-zinc-200 text-center">
+                      <p className="text-xs text-zinc-400">
+                        Belum ada jadwal main untuk filter ini.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {court.visibleSchedules.map((sch) => {
+                        const live = isScheduleLive(sch);
+                        const participants = sch.participants || [];
+                        const isJoined = currentUser
+                          ? participants.includes(currentUser.name)
+                          : false;
+
+                        return (
+                          <div
+                            key={sch.id}
+                            className={`rounded-xl p-3.5 border transition-colors flex flex-col justify-between ${
+                              live
+                                ? 'bg-emerald-50/40 border-emerald-200/80'
+                                : 'bg-zinc-50/70 hover:bg-orange-50/30 border-zinc-200/70'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 font-semibold text-xs flex items-center justify-center shrink-0">
+                                    {sch.playerName.charAt(0).toUpperCase()}
+                                  </div>
+                                  <span className="font-medium text-sm text-zinc-800 truncate">
+                                    {sch.playerName}
+                                  </span>
+                                </div>
+
+                                <span
+                                  className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0 ${
+                                    live
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-orange-100/80 text-orange-700'
+                                  }`}
+                                >
+                                  <Clock className="w-3 h-3" />
+                                  {sch.startTime}–{sch.endTime}
+                                </span>
+                              </div>
+
+                              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-zinc-400">
+                                <Calendar className="w-3 h-3" />
+                                <span>{sch.date === today ? 'Hari Ini' : sch.date}</span>
+                              </div>
+
+                              {sch.note && (
+                                <p className="mt-2 text-xs text-zinc-600 leading-relaxed bg-white px-2.5 py-1.5 rounded-lg border border-zinc-200/60">
+                                  {sch.note}
+                                </p>
+                              )}
+                            </div>
+
+                            {/* Footer Kartu Jadwal: Jumlah Ikut & Tombol + Ikut */}
+                            <div className="mt-3 pt-2.5 border-t border-zinc-200/60 flex items-center justify-between gap-2">
+                              <span className="text-[11px] text-zinc-500">
+                                {participants.length > 0
+                                  ? `+${participants.length} player ikut (${participants.join(', ')})`
+                                  : 'Terbuka untuk gabung'}
+                              </span>
+
+                              <button
+                                onClick={() => handleToggleJoin(court.id, sch.id)}
+                                className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0 ${
+                                  isJoined
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-white hover:bg-orange-50 text-zinc-700 hover:text-orange-700 border border-zinc-200'
+                                }`}
+                              >
+                                {isJoined ? (
+                                  <>
+                                    <Check className="w-3 h-3" />
+                                    Ikut
+                                  </>
+                                ) : (
+                                  '+ Ikut'
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+
+          {processedCourts.length === 0 && (
+            <div className="text-center py-16 bg-white border border-zinc-200/80 rounded-2xl">
+              <p className="text-sm font-medium text-zinc-600">Lapangan tidak ditemukan</p>
+              <p className="text-xs text-zinc-400 mt-1">
+                Coba ubah filter pencarian atau tambahkan court baru.
+              </p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* --- MODAL LOGIN --- */}
+      {isLoginModalOpen && (
+        <div
+          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={() => setIsLoginModalOpen(false)}
+        >
+          <div
+            className="bg-white border border-zinc-200 rounded-2xl max-w-sm w-full p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900">Masuk ke HoopZone</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Login untuk menambah court, jadwal, atau ikut main
+                </p>
+              </div>
+              <button
+                onClick={() => setIsLoginModalOpen(false)}
+                className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Nama Panggilan / Tim
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Reza"
+                  value={loginName}
+                  onChange={(e) => setLoginName(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="reza@email.com"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+              >
+                Masuk Sekarang
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL TAMBAH COURT --- */}
+      {isAddCourtModalOpen && (
+        <div
+          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={() => setIsAddCourtModalOpen(false)}
+        >
+          <div
+            className="bg-white border border-zinc-200 rounded-2xl max-w-md w-full p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900">Tambah Court Baru</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Daftarkan lapangan basket di sekitarmu
+                </p>
+              </div>
+              <button
+                onClick={() => setIsAddCourtModalOpen(false)}
+                className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddCourt} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Nama Lapangan
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Lapangan Basket UI Depok"
+                  value={courtName}
+                  onChange={(e) => setCourtName(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Alamat Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Jl. Margonda Raya, Depok"
+                  value={courtAddress}
+                  onChange={(e) => setCourtAddress(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Tipe Lapangan
+                  </label>
+                  <select
+                    value={courtType}
+                    onChange={(e) => setCourtType(e.target.value as 'Indoor' | 'Outdoor')}
+                    className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                  >
+                    <option value="Outdoor">Outdoor</option>
+                    <option value="Indoor">Indoor</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Estimasi Jarak (km)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    required
+                    value={courtDistance}
+                    onChange={(e) => setCourtDistance(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddCourtModalOpen(false)}
+                  className="px-4 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 rounded-xl transition cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+                >
+                  Simpan Court
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL SET JADWAL --- */}
+      {selectedCourt && (
+        <div
+          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          onClick={() => setSelectedCourtId(null)}
+        >
+          <div
+            className="bg-white border border-zinc-200 rounded-2xl max-w-md w-full p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900">Set Jadwal Main</h2>
+                <p className="text-xs text-zinc-500 mt-0.5">{selectedCourt.name}</p>
+              </div>
+              <button
+                onClick={() => setSelectedCourtId(null)}
+                className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddSchedule} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Nama Kamu / Tim
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Tanggal
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Jam Mulai
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Jam Selesai
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  Catatan <span className="text-zinc-400 font-normal">(opsional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Cari lawan 3x3, bawa bola sendiri"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-zinc-50/50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-zinc-400 focus:ring-4 focus:ring-zinc-100 transition"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCourtId(null)}
+                  className="px-4 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 rounded-xl transition cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+                >
+                  Simpan Jadwal
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
