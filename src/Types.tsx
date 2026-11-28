@@ -6,10 +6,11 @@ export interface User {
 export interface PlayerSchedule {
   id: string;
   playerName: string;
-  date: string;       // Format: YYYY-MM-DD
-  startTime: string;  // Format: HH:mm
-  endTime: string;    // Format: HH:mm
+  date: string;           // Format: YYYY-MM-DD
+  startTime: string;      // Format: HH:mm
+  endTime: string;        // Format: HH:mm
   note?: string;
+  participants?: string[]; // Daftar player yang ikut gabung
 }
 
 export interface BasketballCourt {
